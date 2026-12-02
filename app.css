@@ -1,0 +1,65 @@
+/* Indicador LION - TV: fundo escuro, alto contraste, medidas em vh/vw, sem rolagem.
+   Cores da marca do PCP: fundo #0f1419, acento laranja #ff8a1f. Flex com prefixo -webkit- para TV antiga. */
+* { margin: 0; padding: 0; -webkit-box-sizing: border-box; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden; cursor: none;
+  background: #0f1419; color: #e8eef5;
+  font-family: Arial, Helvetica, sans-serif;
+}
+body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+
+#topo {
+  height: 11vh; padding: 0 3vw;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  background: #161d26; border-bottom: 0.6vh solid #ff8a1f;
+  font-size: 5.5vh; font-weight: bold;
+}
+#nome { -webkit-flex: 1; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hora { margin-left: 3vw; font-size: 7vh; color: #ff8a1f; }
+
+#tela {
+  -webkit-flex: 1; flex: 1; min-height: 0; padding: 3vh 3vw 1vh;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+}
+#rodape { height: 4vh; text-align: center; line-height: 4vh; }
+.ponto { display: inline-block; width: 1.6vh; height: 1.6vh; margin: 0 0.8vh; border-radius: 50%; background: #2c3a49; }
+.ponto.on { background: #ff8a1f; }
+
+#aviso {
+  display: none; position: fixed; right: 1.5vw; bottom: 0.8vh;
+  padding: 0.6vh 1.2vw; border: 1px solid #ff4d4f; border-radius: 1vh;
+  background: #2a1a1d; color: #ffb3b4; font-size: 2.6vh;
+}
+.msg { margin: auto; text-align: center; font-size: 6vh; color: #8fa3b8; }
+
+/* pareamento */
+.parear { margin: auto; text-align: center; }
+.par-inst { font-size: 6.5vh; }
+.par-inst b { color: #ff8a1f; }
+.par-cod { font-size: 30vh; line-height: 1.15; font-weight: bold; letter-spacing: 2vh; color: #ff8a1f; }
+.par-exp { font-size: 5vh; color: #8fa3b8; }
+
+/* fluxo (operadores / maquinas) */
+.cab { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; margin-bottom: 2.5vh; }
+.titulo {
+  -webkit-flex: 1; flex: 1; min-width: 0; font-size: 6vh; font-weight: bold;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.total { margin-left: 3vw; text-align: right; }
+.total-num { font-size: 13vh; line-height: 1; font-weight: bold; color: #ff8a1f; }
+.total-rot { font-size: 2.8vh; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.3vh; }
+.lista { -webkit-flex: 1; flex: 1; min-height: 0; overflow: hidden; display: -webkit-flex; display: flex; }
+.col { -webkit-flex: 1; flex: 1; min-width: 0; }
+.col + .col { margin-left: 3vw; }
+.linha { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-weight: bold; }
+.pos { width: 2em; color: #8fa3b8; }
+.nm { width: 32%; padding-right: 1.5vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trilho { -webkit-flex: 1; flex: 1; height: 60%; background: #1b2530; border-radius: 0.6vh; overflow: hidden; }
+.barra { height: 100%; background: #ff8a1f; border-radius: 0.6vh; }
+.linha:first-child .barra { background: #ffc542; }
+.qtd { width: 4.2em; text-align: right; }
+
+/* relogio */
+.relogio { margin: auto; text-align: center; }
+.rel-hora { font-size: 40vh; line-height: 1; font-weight: bold; }
+.rel-data { margin-top: 3vh; font-size: 7vh; color: #ff8a1f; }

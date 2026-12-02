@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indicador LION</title>
+<meta name="theme-color" content="#0f1419">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>html,body{margin:0;background:#0f1419;color:#e8eef5;cursor:none;overflow:hidden}</style>
+</head>
+<body>
+<div id="topo"><div id="nome">Indicador LION</div><div id="hora"></div></div>
+<div id="tela"><div class="msg">Carregando...</div></div>
+<div id="rodape"></div>
+<div id="aviso"></div>
+<script>
+/* Carregador: le version.json sem cache e carrega app.css/app.js com ?v=<versao>
+   (cada publicacao fura o cache). Sem rede: usa a ultima versao salva. */
+(function () {
+  var salva = null, feito = false;
+  try { salva = localStorage.getItem('indicador_versao'); } catch (e) {}
+  function carregar(v) {
+    if (feito) return;
+    feito = true;
+    if (v) { try { localStorage.setItem('indicador_versao', v); } catch (e) {} }
+    window.APP_VERSAO = v || '';
+    var q = v ? '?v=' + encodeURIComponent(v) : '';
+    var l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'app.css' + q;
+    document.getElementsByTagName('head')[0].appendChild(l);
+    var s = document.createElement('script');
+    s.charset = 'utf-8';
+    s.src = 'app.js' + q;
+    document.body.appendChild(s);
+  }
+  var x = new XMLHttpRequest();
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4) return;
+    var v = null;
+    try { var o = JSON.parse(x.responseText); if (o && o.versao != null) v = String(o.versao); } catch (e) {}
+    carregar(x.status === 200 && v ? v : salva);
+  };
+  setTimeout(function () { carregar(salva); }, 5000);
+  try { x.open('GET', 'version.json?t=' + new Date().getTime(), true); x.send(null); } catch (e) { carregar(salva); }
+})();
+</script>
+</body>
+</html>

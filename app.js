@@ -1,0 +1,259 @@
+/* Indicador LION - app da TV.
+   ES5 puro (TVs antigas): sem arrow, template literal, classes, Promise ou fetch.
+   Contrato com a Edge Function `tv`: ver CONTRATO.md. */
+var EDGE = 'https://nzrclbiypjexstlepiby.supabase.co/functions/v1/tv';
+
+var VERSAO = window.APP_VERSAO || '';   // versao carregada (definida pelo carregador do index.html)
+var DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+var token = ler('indicador_token');
+var dados = null;         // ultima resposta 'ativa' em exibicao
+var offset = 0;           // relogio do servidor - relogio local (ms)
+var recarregarBase;       // recarregar_em visto na 1a resposta desta carga (undefined = ainda nao visto)
+var pendente = null;      // {expira: ms} enquanto mostra o codigo de pareamento
+var idx = 0;              // tela atual da rotacao
+var tRotacao = null, tCiclo = null;
+var semRedeDesde = null;
+
+/* ---------- utilitarios ---------- */
+function $(id) { return document.getElementById(id); }
+function ler(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function gravar(k, v) {
+  try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {}
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function dois(n) { return (n < 10 ? '0' : '') + n; }
+function fmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+
+/* ISO 8601 -> ms. Date.parse de TV antiga falha com microssegundos e "+00:00". */
+function iso(s) {
+  var m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d):(\d\d)(\.\d+)?(Z|([+-])(\d\d):?(\d\d))?$/.exec(s || '');
+  if (!m) return NaN;
+  var t = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6], m[7] ? Math.round(parseFloat(m[7]) * 1000) : 0);
+  if (m[9]) t -= (m[9] === '-' ? -1 : 1) * (m[10] * 60 + +m[11]) * 60000;
+  return t;
+}
+
+/* Hora de Sao Paulo a partir do relogio corrigido pelo servidor (independe do fuso da TV).
+   ponytail: UTC-3 fixo (Brasil sem horario de verao desde 2019); se voltar, trocar por Intl. */
+function agoraSP() { return new Date(Date.now() + offset - 3 * 3600000); }
+function hhmm(d) { return dois(d.getUTCHours()) + ':' + dois(d.getUTCMinutes()); }
+
+/* XHR com timeout manual de 10 s (xhr.timeout nao existe em navegador antigo). cb(erro, json) */
+function xhr(metodo, url, corpo, cb) {
+  var x = new XMLHttpRequest(), fim = false;
+  var t = setTimeout(function () { acabar('timeout'); try { x.abort(); } catch (e) {} }, 10000);
+  function acabar(err, d) {
+    if (fim) return;
+    fim = true;
+    clearTimeout(t);
+    cb(err, d);
+  }
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4) return;
+    var d = null;
+    try { d = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status >= 200 && x.status < 300 && d) acabar(null, d);
+    else acabar((d && d.erro) || ('http ' + x.status));
+  };
+  try {
+    x.open(metodo, url, true);
+    /* text/plain = requisicao "simples", sem preflight CORS */
+    if (corpo) x.setRequestHeader('Content-Type', 'text/plain');
+    x.send(corpo ? JSON.stringify(corpo) : null);
+  } catch (e) { acabar(e.message || 'erro'); }
+}
+
+function gerarSegredo() {
+  var b = [], i, h = '', c = window.crypto || window.msCrypto;
+  if (c && c.getRandomValues && window.Uint8Array) {
+    var a = new Uint8Array(32);
+    c.getRandomValues(a);
+    for (i = 0; i < 32; i++) b.push(a[i]);
+  } else {
+    for (i = 0; i < 32; i++) b.push(Math.floor(Math.random() * 256));
+  }
+  for (i = 0; i < 32; i++) h += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+  return h;
+}
+
+/* ---------- conexao ---------- */
+function semRede() {
+  if (semRedeDesde) return;
+  semRedeDesde = hhmm(agoraSP());
+  $('aviso').innerHTML = 'Sem conexão desde ' + semRedeDesde;
+  $('aviso').style.display = 'block';
+}
+function comRede() {
+  semRedeDesde = null;
+  $('aviso').style.display = 'none';
+}
+
+function agendar(ms) {
+  clearTimeout(tCiclo);
+  tCiclo = setTimeout(ciclo, ms);
+}
+
+/* Ciclo principal: pergunta o estado da TV (3 s pareando, 15 s ativa). */
+function ciclo() {
+  /* token ausente ou corrompido (a Edge recusaria com 400 para sempre) -> novo pareamento */
+  if (!token || !/^[0-9a-f]{64}$/i.test(token)) { parear(); return; }
+  xhr('POST', EDGE, { acao: 'estado', token: token, app_versao: VERSAO }, function (err, r) {
+    if (err) { semRede(); agendar(pendente ? 3000 : 15000); return; }
+    comRede();
+    var ag = iso(r.agora);
+    if (!isNaN(ag)) offset = ag - Date.now();
+    if (r.status === 'ativa') { ativa(r); agendar(15000); }
+    else if (r.status === 'pendente') { mostrarCodigo(r.codigo, r.expira_em); agendar(3000); }
+    else if (r.status === 'expirado') parear();
+    else if (r.status === 'revogada') { gravar('indicador_ultimo', null); parear(); }
+    else agendar(15000);
+  });
+}
+
+/* Novo segredo -> `iniciar` -> mostra o codigo. O segredo so vira token depois que o servidor aceitou. */
+function parear() {
+  token = null;
+  gravar('indicador_token', null);
+  if (!pendente) mostrarCodigo('', '');
+  var segredo = gerarSegredo();
+  xhr('POST', EDGE, { acao: 'iniciar', segredo: segredo }, function (err, r) {
+    if (err || !r.codigo) { semRede(); agendar(3000); return; }   // ciclo sem token tenta de novo
+    comRede();
+    token = segredo;
+    gravar('indicador_token', token);
+    mostrarCodigo(r.codigo, r.expira_em);
+    agendar(3000);
+  });
+}
+
+function mostrarCodigo(codigo, expira) {
+  clearTimeout(tRotacao);
+  tRotacao = null;
+  dados = null;
+  pendente = { expira: iso(expira) };
+  codigo = String(codigo || '');
+  $('nome').innerHTML = 'Indicador LION';
+  $('rodape').innerHTML = '';
+  $('tela').innerHTML = '<div class="parear">' +
+    '<div class="par-inst">Aprove este código no <b>PCP &gt; TVs</b></div>' +
+    '<div class="par-cod">' + (codigo ? esc(codigo.slice(0, 3)) + ' ' + esc(codigo.slice(3)) : '&middot; &middot; &middot;') + '</div>' +
+    '<div class="par-exp" id="expira"></div></div>';
+  tique();
+}
+
+/* ---------- TV ativa ---------- */
+function ativa(r) {
+  gravar('indicador_ultimo', JSON.stringify(r));
+  var rec = r.recarregar_em || null;
+  if (recarregarBase === undefined) recarregarBase = rec;
+  else if (rec !== recarregarBase) { location.reload(); return; }
+  aplicar(r);
+}
+
+/* Telas novas (versao_config mudou) reiniciam a rotacao; senao so atualiza os numeros. */
+function aplicar(r) {
+  if (!r.telas) r.telas = [];
+  var nova = !dados || r.versao_config !== dados.versao_config || r.telas.length !== dados.telas.length;
+  dados = r;
+  pendente = null;
+  $('nome').innerHTML = esc(r.nome);
+  if (nova || !tRotacao) { idx = 0; mostrar(); } else desenhar();
+}
+
+function mostrar() {
+  clearTimeout(tRotacao);
+  tRotacao = null;
+  var telas = dados.telas;
+  if (!telas.length) {
+    $('tela').innerHTML = '<div class="msg">Nenhuma tela configurada para ' + esc(dados.nome) + '</div>';
+    $('rodape').innerHTML = '';
+    return;
+  }
+  if (idx >= telas.length) idx = 0;
+  desenhar();
+  tRotacao = setTimeout(function () {
+    idx = (idx + 1) % dados.telas.length;
+    mostrar();
+  }, Math.max(5, Number(telas[idx].segundos) || 15) * 1000);
+}
+
+function desenhar() {
+  var t = dados.telas[idx], i, p = '';
+  $('tela').innerHTML = t.tipo === 'relogio'
+    ? '<div class="relogio"><div class="rel-hora" id="relHora"></div><div class="rel-data" id="relData"></div></div>'
+    : fluxo(t);
+  if (dados.telas.length > 1) {
+    for (i = 0; i < dados.telas.length; i++) p += '<span class="ponto' + (i === idx ? ' on' : '') + '"></span>';
+  }
+  $('rodape').innerHTML = p;
+  tique();
+}
+
+/* Ranking ja vem agregado; aqui so a largura da barra relativa ao maior. */
+function fluxo(t) {
+  var itens = t.itens || [], max = 0, i, h = '';
+  var titulo = t.titulo || (t.tipo === 'fluxo_maquinas' ? 'Produção por máquina' : 'Produção por operador');
+  for (i = 0; i < itens.length; i++) if (Number(itens[i].qtd) > max) max = Number(itens[i].qtd);
+  /* mais de 12 itens: duas colunas; altura da linha cabe em ~58vh */
+  var porCol = itens.length > 12 ? Math.ceil(itens.length / 2) : itens.length;
+  var alt = Math.min(9, 58 / Math.max(porCol, 1));
+  var est = 'height:' + alt.toFixed(2) + 'vh;font-size:' + (alt * 0.58).toFixed(2) + 'vh';
+  for (i = 0; i < itens.length; i++) {
+    var w = max > 0 ? Math.max(1, Number(itens[i].qtd) / max * 100) : 0;
+    if (i % porCol === 0) h += (i ? '</div>' : '') + '<div class="col">';
+    h += '<div class="linha" style="' + est + '">' +
+      '<div class="pos">' + (i + 1) + '</div>' +
+      '<div class="nm">' + esc(itens[i].nome) + '</div>' +
+      '<div class="trilho"><div class="barra" style="width:' + w.toFixed(1) + '%"></div></div>' +
+      '<div class="qtd">' + fmt(itens[i].qtd) + '</div></div>';
+  }
+  h = itens.length ? h + '</div>' : '<div class="msg">Sem produção registrada hoje</div>';
+  return '<div class="cab"><div class="titulo">' + esc(titulo) + '</div>' +
+    '<div class="total"><div class="total-num">' + fmt(t.total) + '</div><div class="total-rot">Total do dia</div></div></div>' +
+    '<div class="lista">' + h + '</div>';
+}
+
+/* Relogio: cabecalho, tela relogio e contagem do pareamento (a cada 1 s). */
+function tique() {
+  var d = agoraSP(), hm = hhmm(d), e;
+  $('hora').innerHTML = hm;
+  e = $('relHora');
+  if (e) {
+    e.innerHTML = hm;
+    var dia = DIAS[d.getUTCDay()];
+    $('relData').innerHTML = dia.charAt(0).toUpperCase() + dia.slice(1) + ', ' + d.getUTCDate() +
+      ' de ' + MESES[d.getUTCMonth()] + ' de ' + d.getUTCFullYear();
+  }
+  e = $('expira');
+  if (e) {
+    if (!pendente || isNaN(pendente.expira)) { e.innerHTML = 'Gerando código...'; return; }
+    var s = Math.max(0, Math.round((pendente.expira - Date.now() - offset) / 1000));
+    e.innerHTML = s > 0 ? 'Expira em ' + Math.floor(s / 60) + ':' + dois(s % 60) : 'Código expirado, gerando outro...';
+  }
+}
+
+/* Publicacao nova (version.json mudou) -> recarrega com os arquivos novos. */
+function checarVersao() {
+  xhr('GET', 'version.json?t=' + new Date().getTime(), null, function (err, r) {
+    if (!err && r.versao != null && String(r.versao) !== VERSAO) location.reload();
+  });
+}
+
+/* ---------- inicio ---------- */
+(function () {
+  /* sem internet ao abrir: mostra o ultimo dado salvo enquanto tenta */
+  var u = ler('indicador_ultimo');
+  if (token && u) { try { aplicar(JSON.parse(u)); } catch (e) {} }
+  if (!dados) $('tela').innerHTML = '<div class="msg">Conectando...</div>';
+  tique();
+  setInterval(tique, 1000);
+  setInterval(checarVersao, 15000);
+  ciclo();
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('sw.js').then(null, function () {}); } catch (e) {}
+  }
+})();

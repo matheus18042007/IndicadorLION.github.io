@@ -63,3 +63,21 @@ body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; fle
 .relogio { margin: auto; text-align: center; }
 .rel-hora { font-size: 40vh; line-height: 1; font-weight: bold; }
 .rel-data { margin-top: 3vh; font-size: 7vh; color: #ff8a1f; }
+
+/* tela de espera: some topo e rodape; imagem inteira (sem cortar) e data/hora embaixo */
+body.espera #topo, body.espera #rodape { display: none; }
+body.espera #tela { padding: 0; }
+body.espera #aviso { bottom: auto; top: 0.8vh; }
+.esp-img {
+  -webkit-flex: 1; flex: 1; min-height: 0; margin: 2vh 2vw 0;
+  background: no-repeat center center; -webkit-background-size: contain; background-size: contain;
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center;
+  font-size: 25vh; font-weight: bold; letter-spacing: 3vh; color: #ff8a1f;
+}
+.esp-rel {
+  height: 15vh; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  -webkit-justify-content: center; justify-content: center; font-weight: bold;
+}
+.esp-hora { font-size: 10vh; color: #ff8a1f; margin-right: 4vw; }
+.esp-data { font-size: 6vh; }

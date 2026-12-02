@@ -15,6 +15,11 @@ var pendente = null;      // {expira: ms} enquanto mostra o codigo de pareamento
 var idx = 0;              // tela atual da rotacao
 var tRotacao = null, tCiclo = null;
 var semRedeDesde = null;
+var emEspera = false;     // tela de espera ligada pelo PCP
+var baixando = false;     // download da imagem de espera em andamento
+var IMG_OK = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+={0,2}$/;
+var imgEspera = null;     // {versao, imagem} salvo na TV (so baixa de novo quando a versao muda)
+try { imgEspera = JSON.parse(ler('indicador_espera')); } catch (e) {}
 
 /* ---------- utilitarios ---------- */
 function $(id) { return document.getElementById(id); }
@@ -42,10 +47,10 @@ function iso(s) {
 function agoraSP() { return new Date(Date.now() + offset - 3 * 3600000); }
 function hhmm(d) { return dois(d.getUTCHours()) + ':' + dois(d.getUTCMinutes()); }
 
-/* XHR com timeout manual de 10 s (xhr.timeout nao existe em navegador antigo). cb(erro, json) */
-function xhr(metodo, url, corpo, cb) {
+/* XHR com timeout manual (padrao 10 s; xhr.timeout nao existe em navegador antigo). cb(erro, json) */
+function xhr(metodo, url, corpo, cb, ms) {
   var x = new XMLHttpRequest(), fim = false;
-  var t = setTimeout(function () { acabar('timeout'); try { x.abort(); } catch (e) {} }, 10000);
+  var t = setTimeout(function () { acabar('timeout'); try { x.abort(); } catch (e) {} }, ms || 10000);
   function acabar(err, d) {
     if (fim) return;
     fim = true;
@@ -131,6 +136,7 @@ function parear() {
 }
 
 function mostrarCodigo(codigo, expira) {
+  sairEspera();
   clearTimeout(tRotacao);
   tRotacao = null;
   dados = null;
@@ -157,11 +163,53 @@ function ativa(r) {
 /* Telas novas (versao_config mudou) reiniciam a rotacao; senao so atualiza os numeros. */
 function aplicar(r) {
   if (!r.telas) r.telas = [];
-  var nova = !dados || r.versao_config !== dados.versao_config || r.telas.length !== dados.telas.length;
+  var nova = emEspera || !dados || r.versao_config !== dados.versao_config || r.telas.length !== dados.telas.length;
   dados = r;
   pendente = null;
   $('nome').innerHTML = esc(r.nome);
+  if (r.espera) { entrarEspera(r); return; }
+  sairEspera();
   if (nova || !tRotacao) { idx = 0; mostrar(); } else desenhar();
+}
+
+/* ---------- tela de espera: so a imagem e, embaixo, data e hora ---------- */
+function entrarEspera(r) {
+  clearTimeout(tRotacao);
+  tRotacao = null;
+  if (!emEspera) {
+    emEspera = true;
+    document.body.className = 'espera';
+    desenharEspera();
+  }
+  if (r.espera_versao != null && (!imgEspera || imgEspera.versao !== r.espera_versao)) baixarImagem();
+}
+
+function sairEspera() {
+  if (!emEspera) return;
+  emEspera = false;
+  document.body.className = '';
+}
+
+function desenharEspera() {
+  var img = imgEspera && typeof imgEspera.imagem === 'string' && IMG_OK.test(imgEspera.imagem) ? imgEspera.imagem : null;
+  $('rodape').innerHTML = '';
+  $('tela').innerHTML = '<div class="esp-img" id="espImg">' + (img ? '' : 'LION') + '</div>' +
+    '<div class="esp-rel"><span class="esp-hora" id="relHora"></span><span class="esp-data" id="relData"></span></div>';
+  if (img) $('espImg').style.backgroundImage = 'url("' + img + '")';
+  tique();
+}
+
+/* Baixa a imagem so quando a versao mudou; se falhar, tenta no proximo ciclo (15 s). */
+function baixarImagem() {
+  if (baixando) return;
+  baixando = true;
+  xhr('POST', EDGE, { acao: 'imagem', token: token }, function (err, r) {
+    baixando = false;
+    if (err || !r || r.versao == null) return;
+    imgEspera = { versao: r.versao, imagem: typeof r.imagem === 'string' && IMG_OK.test(r.imagem) ? r.imagem : null };
+    gravar('indicador_espera', JSON.stringify(imgEspera));
+    if (emEspera) desenharEspera();
+  }, 60000);
 }
 
 function mostrar() {

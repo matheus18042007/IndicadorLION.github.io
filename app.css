@@ -75,6 +75,11 @@ body.espera #aviso { bottom: auto; top: 0.8vh; }
   -webkit-justify-content: center; justify-content: center;
   font-size: 25vh; font-weight: bold; letter-spacing: 3vh; color: #ff8a1f;
 }
+/* tela de imagem (aviso): imagem inteira, sem cortar, entre o topo e o rodape */
+.foto {
+  -webkit-flex: 1; flex: 1; min-height: 0;
+  background: no-repeat center center; -webkit-background-size: contain; background-size: contain;
+}
 .esp-rel {
   height: 15vh; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
   -webkit-justify-content: center; justify-content: center; font-weight: bold;

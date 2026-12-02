@@ -20,6 +20,8 @@ var baixando = false;     // download da imagem de espera em andamento
 var IMG_OK = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/]+={0,2}$/;
 var imgEspera = null;     // {versao, imagem} salvo na TV (so baixa de novo quando a versao muda)
 try { imgEspera = JSON.parse(ler('indicador_espera')); } catch (e) {}
+var fotos = {};           // id -> imagem das telas do tipo "imagem" (cache em memoria)
+var baixandoFoto = {};    // id -> true enquanto baixa
 
 /* ---------- utilitarios ---------- */
 function $(id) { return document.getElementById(id); }
@@ -169,7 +171,7 @@ function aplicar(r) {
   $('nome').innerHTML = esc(r.nome);
   if (r.espera) { entrarEspera(r); return; }
   sairEspera();
-  if (nova || !tRotacao) { idx = 0; mostrar(); } else desenhar();
+  if (nova || !tRotacao) { prepararFotos(r.telas); idx = 0; mostrar(); } else desenhar();
 }
 
 /* ---------- tela de espera: so a imagem e, embaixo, data e hora ---------- */
@@ -212,6 +214,44 @@ function baixarImagem() {
   }, 60000);
 }
 
+/* ---------- telas de imagem (avisos) ----------
+   A imagem de um id nunca muda (trocar no PCP = enviar outra, com outro id), entao
+   fica em cache: memoria + localStorage (se couber; se nao couber, so memoria). */
+function fotoGuardada(id) {
+  if (fotos[id]) return fotos[id];
+  var v = ler('indicador_foto_' + id);
+  if (v && IMG_OK.test(v)) { fotos[id] = v; return v; }
+  return null;
+}
+
+/* Se falhar, a tela mostra "Carregando" e tenta de novo na proxima vez que aparecer. */
+function baixarFoto(id) {
+  if (!id || baixandoFoto[id] || !token) return;
+  baixandoFoto[id] = true;
+  xhr('POST', EDGE, { acao: 'foto', token: token, id: id }, function (err, r) {
+    baixandoFoto[id] = false;
+    if (err || !r || typeof r.imagem !== 'string' || !IMG_OK.test(r.imagem)) return;
+    fotos[id] = r.imagem;
+    gravar('indicador_foto_' + id, r.imagem);
+    var t = dados && !emEspera && dados.telas[idx];
+    if (t && t.tipo === 'imagem' && t.imagem === id) desenhar();
+  }, 60000);
+}
+
+/* Telas novas: apaga do cache as imagens que sairam e ja baixa as que entraram. */
+function prepararFotos(telas) {
+  var usadas = {}, i, k;
+  for (i = 0; i < telas.length; i++) if (telas[i].tipo === 'imagem' && telas[i].imagem) usadas[telas[i].imagem] = true;
+  for (k in fotos) if (!usadas[k]) delete fotos[k];
+  try {
+    for (i = localStorage.length - 1; i >= 0; i--) {
+      k = localStorage.key(i);
+      if (k && k.indexOf('indicador_foto_') === 0 && !usadas[k.slice(15)]) localStorage.removeItem(k);
+    }
+  } catch (e) {}
+  for (k in usadas) if (!fotoGuardada(k)) baixarFoto(k);
+}
+
 function mostrar() {
   clearTimeout(tRotacao);
   tRotacao = null;
@@ -230,10 +270,17 @@ function mostrar() {
 }
 
 function desenhar() {
-  var t = dados.telas[idx], i, p = '';
-  $('tela').innerHTML = t.tipo === 'relogio'
-    ? '<div class="relogio"><div class="rel-hora" id="relHora"></div><div class="rel-data" id="relData"></div></div>'
-    : fluxo(t);
+  var t = dados.telas[idx], i, p = '', img = null;
+  if (t.tipo === 'imagem') {
+    img = fotoGuardada(t.imagem);
+    if (!img) baixarFoto(t.imagem);
+    $('tela').innerHTML = img ? '<div class="foto" id="foto"></div>' : '<div class="msg">Carregando imagem...</div>';
+    if (img) $('foto').style.backgroundImage = 'url("' + img + '")';
+  } else {
+    $('tela').innerHTML = t.tipo === 'relogio'
+      ? '<div class="relogio"><div class="rel-hora" id="relHora"></div><div class="rel-data" id="relData"></div></div>'
+      : fluxo(t);
+  }
   if (dados.telas.length > 1) {
     for (i = 0; i < dados.telas.length; i++) p += '<span class="ponto' + (i === idx ? ' on' : '') + '"></span>';
   }

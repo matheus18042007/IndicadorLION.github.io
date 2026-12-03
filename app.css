@@ -8,26 +8,16 @@ html, body {
 }
 body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
 
-#topo {
-  height: 11vh; padding: 0 3vw;
-  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
-  background: #161d26; border-bottom: 0.6vh solid #ff8a1f;
-  font-size: 5.5vh; font-weight: bold;
-}
-#nome { -webkit-flex: 1; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#hora { margin-left: 3vw; font-size: 7vh; color: #ff8a1f; }
-
 #tela {
   -webkit-flex: 1; flex: 1; min-height: 0; padding: 3vh 3vw 1vh;
   display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
 }
-#rodape { height: 4vh; text-align: center; line-height: 4vh; }
-.ponto { display: inline-block; width: 1.6vh; height: 1.6vh; margin: 0 0.8vh; border-radius: 50%; background: #2c3a49; }
+.ponto { display: inline-block; width: 1.6vh; height: 1.6vh; margin: 0 0.8vh; background: #2c3a49; }
 .ponto.on { background: #ff8a1f; }
 
 #aviso {
   display: none; position: fixed; right: 1.5vw; bottom: 0.8vh;
-  padding: 0.6vh 1.2vw; border: 1px solid #ff4d4f; border-radius: 1vh;
+  padding: 0.6vh 1.2vw; border: 1px solid #ff4d4f;
   background: #2a1a1d; color: #ffb3b4; font-size: 2.6vh;
 }
 .msg { margin: auto; text-align: center; font-size: 6vh; color: #8fa3b8; }
@@ -54,8 +44,8 @@ body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; fle
 .linha { display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; font-weight: bold; }
 .pos { width: 2em; color: #8fa3b8; }
 .nm { width: 32%; padding-right: 1.5vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trilho { -webkit-flex: 1; flex: 1; height: 60%; background: #1b2530; border-radius: 0.6vh; overflow: hidden; }
-.barra { height: 100%; background: #ff8a1f; border-radius: 0.6vh; }
+.trilho { -webkit-flex: 1; flex: 1; height: 60%; background: #1b2530; overflow: hidden; }
+.barra { height: 100%; background: #ff8a1f; }
 .linha:first-child .barra { background: #ffc542; }
 .qtd { width: 4.2em; text-align: right; }
 
@@ -64,10 +54,7 @@ body { display: -webkit-flex; display: flex; -webkit-flex-direction: column; fle
 .rel-hora { font-size: 40vh; line-height: 1; font-weight: bold; }
 .rel-data { margin-top: 3vh; font-size: 7vh; color: #ff8a1f; }
 
-/* tela de espera: some topo e rodape; imagem inteira (sem cortar) e data/hora embaixo */
-body.espera #topo, body.espera #rodape { display: none; }
-body.espera #tela { padding: 0; }
-body.espera #aviso { bottom: auto; top: 0.8vh; }
+/* tela de espera: imagem inteira (sem cortar) e data/hora embaixo */
 .esp-img {
   -webkit-flex: 1; flex: 1; min-height: 0; margin: 2vh 2vw 0;
   background: no-repeat center center; -webkit-background-size: contain; background-size: contain;
@@ -86,3 +73,50 @@ body.espera #aviso { bottom: auto; top: 0.8vh; }
 }
 .esp-hora { font-size: 10vh; color: #ff8a1f; margin-right: 4vw; }
 .esp-data { font-size: 6vh; }
+
+/* MOLDURA FIXA em TODAS as telas (pareamento, espera, rotacao): topo e rodape de ponta a ponta,
+   sempre na tela; so o miolo (#tela) muda. Tudo reto, sem cantos arredondados. */
+body.moldura #mTopo {
+  display: -webkit-flex; display: flex; -webkit-align-items: stretch; align-items: stretch;
+  height: 21vh; background: #161d26; border-bottom: 0.6vh solid #ff8a1f;
+}
+body.moldura #mPe {
+  display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center;
+  height: 8vh; padding: 0 3vw; background: #161d26; border-top: 0.6vh solid #ff8a1f;
+}
+body.moldura #tela { padding: 2vh 3vw 0; }
+body.moldura.espera #tela { padding: 0; }
+body.moldura #aviso { right: 14vw; bottom: 1vh; }
+#mNome { -webkit-flex: 1; flex: 1; min-width: 0; font-size: 3.5vh; color: #8fa3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mPontos { -webkit-flex: none; flex: none; }
+#mHora { -webkit-flex: 1; flex: 1; text-align: right; font-size: 6vh; font-weight: bold; color: #ff8a1f; }
+.mc {
+  -webkit-flex: 1; flex: 1; min-width: 0; padding: 0 1vw; text-align: center; white-space: nowrap;
+  border-left: 1px solid #2c3a49;
+  display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column;
+  -webkit-justify-content: center; justify-content: center;
+}
+.mc:first-child { border-left: 0; }
+.mc-sin { -webkit-flex: 0.8; flex: 0.8; }
+.pn-rot { font-size: 2.4vh; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.2vh; overflow: hidden; text-overflow: ellipsis; }
+.pn-val { font-size: 8vh; line-height: 1.1; font-weight: bold; }
+.mc-efi .pn-val { font-size: 11vh; line-height: 1; color: #ff8a1f; }
+.pn-mini { width: 80%; height: 1.4vh; margin: 0.6vh auto 0; background: #1b2530; overflow: hidden; }
+.pn-mini-b { height: 100%; background: #ff8a1f; }
+.sinal { width: 14vh; height: 14vh; margin: 0 auto; border: 0.6vh solid rgba(255, 255, 255, 0.25); }
+.sn-verde { background: #2ecc71; }
+.sn-amarelo { background: #ffd43b; }
+.sn-laranja { background: #ff7a00; }
+.sn-vermelho { background: #ff4d4f; }
+.sn-sem_dados { background: #2c3a49; }
+
+/* indicadores (telas ind_*) */
+.pn-corpo { -webkit-flex: 1; flex: 1; min-height: 0; padding-top: 2vh; overflow: hidden; display: -webkit-flex; display: flex; -webkit-flex-direction: column; flex-direction: column; }
+.pn-bt { margin-bottom: 1.5vh; font-size: 5vh; font-weight: bold; }
+.pn-vazio { margin: auto; text-align: center; font-size: 6vh; color: #8fa3b8; }
+.sem-rank .linha:first-child .barra { background: #ff8a1f; }
+.pn-falt { margin: auto; text-align: center; }
+.pn-falt-n { font-size: 24vh; line-height: 1; font-weight: bold; color: #ff8a1f; }
+.pn-falt-r { font-size: 5vh; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.3vh; }
+.pn-falt-t { width: 70vw; height: 4.5vh; margin: 2.5vh auto 1.2vh; -webkit-flex: none; flex: none; }
+.pn-falt-s { font-size: 3.6vh; color: #8fa3b8; }

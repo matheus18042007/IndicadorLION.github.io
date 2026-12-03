@@ -22,6 +22,7 @@ var imgEspera = null;     // {versao, imagem} salvo na TV (so baixa de novo quan
 try { imgEspera = JSON.parse(ler('indicador_espera')); } catch (e) {}
 var fotos = {};           // id -> imagem das telas do tipo "imagem" (cache em memoria)
 var baixandoFoto = {};    // id -> true enquanto baixa
+var molduraUlt = null;    // html do topo da moldura em exibicao (so redesenha se mudar)
 
 /* ---------- utilitarios ---------- */
 function $(id) { return document.getElementById(id); }
@@ -33,6 +34,8 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 function dois(n) { return (n < 10 ? '0' : '') + n; }
+/* A moldura (topo + rodape) esta em TODAS as telas: so a classe 'espera' varia. */
+function classeBody() { document.body.className = 'moldura' + (emEspera ? ' espera' : ''); }
 function fmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
 
 /* ISO 8601 -> ms. Date.parse de TV antiga falha com microssegundos e "+00:00". */
@@ -139,13 +142,15 @@ function parear() {
 
 function mostrarCodigo(codigo, expira) {
   sairEspera();
+  classeBody();
   clearTimeout(tRotacao);
   tRotacao = null;
   dados = null;
   pendente = { expira: iso(expira) };
   codigo = String(codigo || '');
-  $('nome').innerHTML = 'Indicador LION';
-  $('rodape').innerHTML = '';
+  $('mNome').innerHTML = 'Indicador LION';
+  $('mPontos').innerHTML = '';
+  moldura(null);
   $('tela').innerHTML = '<div class="parear">' +
     '<div class="par-inst">Aprove este código no <b>PCP &gt; TVs</b></div>' +
     '<div class="par-cod">' + (codigo ? esc(codigo.slice(0, 3)) + ' ' + esc(codigo.slice(3)) : '&middot; &middot; &middot;') + '</div>' +
@@ -168,7 +173,8 @@ function aplicar(r) {
   var nova = emEspera || !dados || r.versao_config !== dados.versao_config || r.telas.length !== dados.telas.length;
   dados = r;
   pendente = null;
-  $('nome').innerHTML = esc(r.nome);
+  $('mNome').innerHTML = esc(r.nome);
+  moldura(r.topo);
   if (r.espera) { entrarEspera(r); return; }
   sairEspera();
   if (nova || !tRotacao) { prepararFotos(r.telas); idx = 0; mostrar(); } else desenhar();
@@ -180,7 +186,7 @@ function entrarEspera(r) {
   tRotacao = null;
   if (!emEspera) {
     emEspera = true;
-    document.body.className = 'espera';
+    classeBody();
     desenharEspera();
   }
   if (r.espera_versao != null && (!imgEspera || imgEspera.versao !== r.espera_versao)) baixarImagem();
@@ -189,12 +195,12 @@ function entrarEspera(r) {
 function sairEspera() {
   if (!emEspera) return;
   emEspera = false;
-  document.body.className = '';
+  classeBody();
 }
 
 function desenharEspera() {
   var img = imgEspera && typeof imgEspera.imagem === 'string' && IMG_OK.test(imgEspera.imagem) ? imgEspera.imagem : null;
-  $('rodape').innerHTML = '';
+  $('mPontos').innerHTML = '';
   $('tela').innerHTML = '<div class="esp-img" id="espImg">' + (img ? '' : 'LION') + '</div>' +
     '<div class="esp-rel"><span class="esp-hora" id="relHora"></span><span class="esp-data" id="relData"></span></div>';
   if (img) $('espImg').style.backgroundImage = 'url("' + img + '")';
@@ -257,8 +263,9 @@ function mostrar() {
   tRotacao = null;
   var telas = dados.telas;
   if (!telas.length) {
+    classeBody();
     $('tela').innerHTML = '<div class="msg">Nenhuma tela configurada para ' + esc(dados.nome) + '</div>';
-    $('rodape').innerHTML = '';
+    $('mPontos').innerHTML = '';
     return;
   }
   if (idx >= telas.length) idx = 0;
@@ -271,7 +278,11 @@ function mostrar() {
 
 function desenhar() {
   var t = dados.telas[idx], i, p = '', img = null;
-  if (t.tipo === 'imagem') {
+  classeBody();
+  moldura(dados.topo);
+  if (t.tipo.indexOf('ind_') === 0) {
+    $('tela').innerHTML = '<div class="pn-corpo">' + corpoHtml(t) + '</div>';
+  } else if (t.tipo === 'imagem') {
     img = fotoGuardada(t.imagem);
     if (!img) baixarFoto(t.imagem);
     $('tela').innerHTML = img ? '<div class="foto" id="foto"></div>' : '<div class="msg">Carregando imagem...</div>';
@@ -284,7 +295,7 @@ function desenhar() {
   if (dados.telas.length > 1) {
     for (i = 0; i < dados.telas.length; i++) p += '<span class="ponto' + (i === idx ? ' on' : '') + '"></span>';
   }
-  $('rodape').innerHTML = p;
+  $('mPontos').innerHTML = p;
   tique();
 }
 
@@ -295,10 +306,10 @@ function fluxo(t) {
   for (i = 0; i < itens.length; i++) if (Number(itens[i].qtd) > max) max = Number(itens[i].qtd);
   /* mais de 12 itens: duas colunas; altura da linha cabe em ~58vh */
   var porCol = itens.length > 12 ? Math.ceil(itens.length / 2) : itens.length;
-  var alt = Math.min(9, 58 / Math.max(porCol, 1));
+  var alt = Math.min(9, 46 / Math.max(porCol, 1));
   var est = 'height:' + alt.toFixed(2) + 'vh;font-size:' + (alt * 0.58).toFixed(2) + 'vh';
   for (i = 0; i < itens.length; i++) {
-    var w = max > 0 ? Math.max(1, Number(itens[i].qtd) / max * 100) : 0;
+    var w =max > 0 ? Math.max(1, Number(itens[i].qtd) / max * 100) : 0;
     if (i % porCol === 0) h += (i ? '</div>' : '') + '<div class="col">';
     h += '<div class="linha" style="' + est + '">' +
       '<div class="pos">' + (i + 1) + '</div>' +
@@ -312,10 +323,78 @@ function fluxo(t) {
     '<div class="lista">' + h + '</div>';
 }
 
+/* ---------- painel de eficiencia ----------
+   Faixa do topo e hora ficam fixas; o corpo mostra um indicador por vez (gira a cada
+   segundos_corpo). Tudo chega pronto do banco; valor null = sem dado ainda (mostra "-"). */
+var SINAIS = { verde: 'Verde', amarelo: 'Amarelo', laranja: 'Laranja', vermelho: 'Vermelho', sem_dados: 'Sem dados' };
+
+function inteiroPct(v) { return v == null ? '-' : Math.round(Number(v)) + '%'; }
+function dec1(v) { return String(Math.round((Number(v) || 0) * 10) / 10).replace('.', ','); }
+
+/* Moldura fixa: topo (eficiencia mensal, maquinas, entregues, sinal) e rodape (nome, pontos, hora)
+   ficam na tela o tempo todo, em TODAS as telas (inclusive pareamento e espera). Os dados vem de
+   `topo` na resposta de tv_estado; sem dados (pareamento, sem rede) tudo mostra "-" e sinal cinza. */
+function moldura(tp) {
+  var h = topoMoldura(tp || {});
+  if (h === molduraUlt) return;
+  molduraUlt = h;
+  $('mTopo').innerHTML = h;
+}
+
+function topoMoldura(tp) {
+  var st = tp.setor || {}, sn = SINAIS[tp.sinal] ? tp.sinal : 'sem_dados';
+  var larg = st.pct == null ? 0 : Math.min(100, Math.max(0, Number(st.pct)));
+  return '<div class="mc mc-efi"><div class="pn-rot">Eficiência mensal</div><div class="pn-val">' + inteiroPct(tp.eficiencia) + '</div></div>' +
+    '<div class="mc"><div class="pn-rot">Finalizadas' + (st.chave && st.chave !== 'montagem_final' ? ' - ' + esc(st.nome || '') : '') + '</div><div class="pn-val">' + inteiroPct(st.pct) + '</div>' +
+      '<div class="pn-mini"><div class="pn-mini-b" style="width:' + larg.toFixed(1) + '%"></div></div></div>' +
+    '<div class="mc mc-sin"><div class="sinal sn-' + sn + '"></div></div>';
+}
+
+/* Cada indicador e uma tela da rotacao (ind_linha, ind_montador, ind_faltam, ind_media);
+   o banco ja manda id, titulo e dados dentro da propria tela. */
+function corpoHtml(b) {
+  if (b.id === 'faltam_semana') return faltamSemana(b);
+  if (b.id === 'media_setor') return barrasPainel(b.titulo, b.itens, 'media', false);
+  if (b.id === 'por_linha' || b.id === 'por_montador') return barrasPainel(b.titulo, b.itens, 'qtd', true);
+  return '<div class="pn-vazio">Sem indicador</div>';
+}
+
+/* Lista de barras do corpo. itens null = dado ainda nao existe. rank: mostra a posicao. */
+function barrasPainel(titulo, itens, chave, rank) {
+  var h = '<div class="pn-bt">' + esc(titulo) + '</div>', max = 0, i, w, v;
+  if (itens == null) return h + '<div class="pn-vazio">Aguardando dados</div>';
+  if (!itens.length) return h + '<div class="pn-vazio">Sem produção registrada</div>';
+  for (i = 0; i < itens.length; i++) if (Number(itens[i][chave]) > max) max = Number(itens[i][chave]);
+  var porCol = itens.length > 6 ? Math.ceil(itens.length / 2) : itens.length;
+  var alt = Math.min(8, 40 / Math.max(porCol, 1));
+  var est = 'height:' + alt.toFixed(2) + 'vh;font-size:' + (alt * 0.58).toFixed(2) + 'vh';
+  var l = '';
+  for (i = 0; i < itens.length; i++) {
+    w = max > 0 ? Math.max(1, Number(itens[i][chave]) / max * 100) : 0;
+    v = chave === 'media' ? dec1(itens[i][chave]) : fmt(itens[i][chave]);
+    if (i % porCol === 0) l += (i ? '</div>' : '') + '<div class="col">';
+    l += '<div class="linha" style="' + est + '">' + (rank ? '<div class="pos">' + (i + 1) + '</div>' : '') +
+      '<div class="nm">' + esc(itens[i].nome) + '</div>' +
+      '<div class="trilho"><div class="barra" style="width:' + w.toFixed(1) + '%"></div></div>' +
+      '<div class="qtd">' + v + '</div></div>';
+  }
+  return h + '<div class="lista' + (rank ? '' : ' sem-rank') + '">' + l + '</div></div>';
+}
+
+function faltamSemana(b) {
+  var h = '<div class="pn-bt">' + esc(b.titulo) + '</div>';
+  if (b.plano == null) return h + '<div class="pn-vazio">Aguardando plano da semana</div>';
+  var p = Number(b.plano) > 0 ? Math.min(100, Number(b.feitas) / Number(b.plano) * 100) : 0;
+  return h + '<div class="pn-falt"><div class="pn-falt-n">' + fmt(b.faltam) + '</div>' +
+    '<div class="pn-falt-r">máquinas faltam</div>' +
+    '<div class="trilho pn-falt-t"><div class="barra" style="width:' + p.toFixed(1) + '%"></div></div>' +
+    '<div class="pn-falt-s">' + fmt(b.feitas) + ' feitas de ' + fmt(b.plano) + ' no plano da semana</div></div>';
+}
+
 /* Relogio: cabecalho, tela relogio e contagem do pareamento (a cada 1 s). */
 function tique() {
   var d = agoraSP(), hm = hhmm(d), e;
-  $('hora').innerHTML = hm;
+  $('mHora').innerHTML = hm;
   e = $('relHora');
   if (e) {
     e.innerHTML = hm;
@@ -343,7 +422,8 @@ function checarVersao() {
   /* sem internet ao abrir: mostra o ultimo dado salvo enquanto tenta */
   var u = ler('indicador_ultimo');
   if (token && u) { try { aplicar(JSON.parse(u)); } catch (e) {} }
-  if (!dados) $('tela').innerHTML = '<div class="msg">Conectando...</div>';
+  classeBody();
+  if (!dados) { moldura(null); $('tela').innerHTML = '<div class="msg">Conectando...</div>'; }
   tique();
   setInterval(tique, 1000);
   setInterval(checarVersao, 15000);

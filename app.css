@@ -120,3 +120,17 @@ body.moldura #aviso { right: 14vw; bottom: 1vh; }
 .pn-falt-r { font-size: 5vh; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.3vh; }
 .pn-falt-t { width: 70vw; height: 4.5vh; margin: 2.5vh auto 1.2vh; -webkit-flex: none; flex: none; }
 .pn-falt-s { font-size: 3.6vh; color: #8fa3b8; }
+
+/* produtividade por setor e por dia (tela ind_media) */
+.pd-sem { font-size: 3vh; font-weight: normal; color: #8fa3b8; margin-left: 1.5vh; }
+.pd-wrap { -webkit-flex: 1; flex: 1; min-height: 0; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; }
+.pd-med { -webkit-flex: 1.1; flex: 1.1; text-align: center; }
+.pd-big { font-size: 26vh; line-height: 1.05; font-weight: bold; }
+.pd-rot { font-size: 4vh; color: #8fa3b8; text-transform: uppercase; letter-spacing: 0.3vh; }
+.pd-lista { -webkit-flex: 1; flex: 1; border-left: 1px solid #2c3a49; padding-left: 4vw; }
+.pd-dia { display: -webkit-flex; display: flex; -webkit-justify-content: space-between; justify-content: space-between; font-size: 5.5vh; padding: 1.2vh 0; border-bottom: 0.1vh solid #1b2530; }
+.pd-dia span { color: #8fa3b8; }
+.pd-dia b { font-weight: bold; }
+.pd-ok { color: #2ecc71; }
+.pd-ruim { color: #ff4d4f; }
+.pd-nd { color: #6b7c8f; }

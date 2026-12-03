@@ -354,7 +354,7 @@ function topoMoldura(tp) {
    o banco ja manda id, titulo e dados dentro da propria tela. */
 function corpoHtml(b) {
   if (b.id === 'faltam_semana') return faltamSemana(b);
-  if (b.id === 'media_setor') return barrasPainel(b.titulo, b.itens, 'media', false);
+  if (b.id === 'media_setor') return produtividadeTabela(b);
   if (b.id === 'por_linha' || b.id === 'por_montador') return barrasPainel(b.titulo, b.itens, 'qtd', true);
   return '<div class="pn-vazio">Sem indicador</div>';
 }
@@ -389,6 +389,41 @@ function faltamSemana(b) {
     '<div class="pn-falt-r">máquinas faltam</div>' +
     '<div class="trilho pn-falt-t"><div class="barra" style="width:' + p.toFixed(1) + '%"></div></div>' +
     '<div class="pn-falt-s">' + fmt(b.feitas) + ' feitas de ' + fmt(b.plano) + ' no plano da semana</div></div>';
+}
+
+/* Produtividade de UM setor (o escolhido na tela): media da semana grande a esquerda, dias em lista a direita.
+   Verde = bateu a meta, vermelho = abaixo. Dia sem dado mostra "-". */
+var DIAS3 = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+function diaSemanaIso(iso) {
+  var p = iso.split('-');
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay();
+}
+function pct1(v) { return v == null ? '-' : dec1(v) + '%'; }
+function pdClasse(v, meta) {
+  if (v == null) return 'pd-nd';
+  if (meta == null) return '';
+  return Number(v) >= Number(meta) ? 'pd-ok' : 'pd-ruim';
+}
+
+function produtividadeTabela(b) {
+  var h = '<div class="pn-bt">' + esc(b.titulo) +
+    (b.semana ? ' <span class="pd-sem">semana de ' + b.semana.slice(8, 10) + '/' + b.semana.slice(5, 7) + '</span>' : '') + '</div>';
+  var itens = b.itens, it, dias, i, l = '', v;
+  if (itens == null) return h + '<div class="pn-vazio">Aguardando dados</div>';
+  if (!itens.length) return h + '<div class="pn-vazio">Setor não encontrado na planilha</div>';
+  if (itens.length > 1) return h + '<div class="pn-vazio">Escolha o setor na configuração da TV</div>';
+  it = itens[0];
+  dias = (it.dias || []).slice().sort(function (x, y) { return x.data < y.data ? -1 : x.data > y.data ? 1 : 0; });
+  for (i = 0; i < dias.length; i++) {
+    v = dias[i].prod;
+    l += '<div class="pd-dia"><span>' + DIAS3[diaSemanaIso(dias[i].data)] + ' ' + dias[i].data.slice(8, 10) + '/' + dias[i].data.slice(5, 7) +
+      '</span><b class="' + pdClasse(v, it.meta) + '">' + pct1(v) + '</b></div>';
+  }
+  return h + '<div class="pd-wrap"><div class="pd-med"><div class="pd-rot">Média da semana</div>' +
+    '<div class="pd-big ' + pdClasse(it.media, it.meta) + '">' + pct1(it.media) + '</div>' +
+    '<div class="pd-rot">Meta ' + pct1(it.meta) + '</div></div>' +
+    '<div class="pd-lista">' + l + '</div></div>';
 }
 
 /* Relogio: cabecalho, tela relogio e contagem do pareamento (a cada 1 s). */

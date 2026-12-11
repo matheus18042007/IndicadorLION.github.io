@@ -107,7 +107,10 @@ function agendar(ms) {
   tCiclo = setTimeout(ciclo, ms);
 }
 
-/* Ciclo principal: pergunta o estado da TV (3 s pareando, 15 s ativa). */
+/* Ciclo principal: pergunta o estado da TV (3 s pareando, 60 s ativa).
+   A resposta ja traz os dados das telas, entao numero novo aparece em ate 1 min.
+   PCP > TVs considera online quem foi visto nos ultimos 150 s (ONLINE_MS em js/tvs.js). */
+var CICLO_ATIVA_MS = 60000;
 function ciclo() {
   /* token ausente ou corrompido (a Edge recusaria com 400 para sempre) -> novo pareamento */
   if (!token || !/^[0-9a-f]{64}$/i.test(token)) { parear(); return; }
@@ -115,15 +118,15 @@ function ciclo() {
   var h = agoraSP().getUTCHours();
   if (h < 4 || h >= 20) { agendar(60000); return; }
   xhr('POST', EDGE, { acao: 'estado', token: token, app_versao: VERSAO }, function (err, r) {
-    if (err) { semRede(); agendar(pendente ? 3000 : 15000); return; }
+    if (err) { semRede(); agendar(pendente ? 3000 : CICLO_ATIVA_MS); return; }
     comRede();
     var ag = iso(r.agora);
     if (!isNaN(ag)) offset = ag - Date.now();
-    if (r.status === 'ativa') { ativa(r); agendar(15000); }
+    if (r.status === 'ativa') { ativa(r); agendar(CICLO_ATIVA_MS); }
     else if (r.status === 'pendente') { mostrarCodigo(r.codigo, r.expira_em); agendar(3000); }
     else if (r.status === 'expirado') parear();
     else if (r.status === 'revogada') { gravar('indicador_ultimo', null); parear(); }
-    else agendar(15000);
+    else agendar(CICLO_ATIVA_MS);
   });
 }
 

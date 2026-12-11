@@ -111,6 +111,9 @@ function agendar(ms) {
 function ciclo() {
   /* token ausente ou corrompido (a Edge recusaria com 400 para sempre) -> novo pareamento */
   if (!token || !/^[0-9a-f]{64}$/i.test(token)) { parear(); return; }
+  /* horario de funcionamento: fora das 4h-20h (SP) nao consulta o servidor; confere de novo em 1 min */
+  var h = agoraSP().getUTCHours();
+  if (h < 4 || h >= 20) { agendar(60000); return; }
   xhr('POST', EDGE, { acao: 'estado', token: token, app_versao: VERSAO }, function (err, r) {
     if (err) { semRede(); agendar(pendente ? 3000 : 15000); return; }
     comRede();
